@@ -1,0 +1,21 @@
+{
+  "name": "Skriber Medical Scribe",
+  "description": "Turn your clinical dictations into structured medical notes (SOAP, H&P, etc.) with ICD-10 codes. HIPAA-conscious — no patient names needed.",
+  "instructions_file": "gpt-config/instructions.md",
+  "conversation_starters": [
+    "I just saw a patient for a follow-up on their diabetes. Let me tell you about the visit.",
+    "Help me write a SOAP note for a routine annual physical.",
+    "I need to document a telehealth visit for a patient with hypertension.",
+    "What templates are available for my notes?"
+  ],
+  "capabilities": {
+    "actions": {
+      "openapi_schema_url": "https://chatgpt-api.skriber.com/openapi.yaml"
+    }
+  },
+  "auth": {
+    "type": "api_key",
+    "label": "Skriber API Key",
+    "placeholder": "Enter your API key from app.skriber.com/settings/api-keys"
+  }
+}

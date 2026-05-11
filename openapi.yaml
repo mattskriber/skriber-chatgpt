@@ -1,0 +1,216 @@
+openapi: 3.0.0
+info:
+  title: Skriber Medical Scribe API
+  description: |
+    Generate structured medical notes from clinical dictation using Skriber's template engine.
+    
+    **IMPORTANT**: Do NOT include patient-identifying information (names, DOB, SSN, MRN) in any request.
+    Use anonymized clinical descriptions only (e.g., "55-year-old male with history of..." instead of "John Smith, DOB 3/15/1970...").
+  version: 1.0.0
+  servers:
+    - url: https://chatgpt-api.skriber.com
+
+paths:
+  /api/health:
+    get:
+      operationId: healthCheck
+      summary: Health check
+      description: Verify the API is operational and the user's API key is valid.
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  user:
+                    type: string
+                    example: doctor@example.com
+                  plan:
+                    type: string
+                    example: professional
+
+  /api/templates:
+    get:
+      operationId: listTemplates
+      summary: List available note templates
+      description: Get all templates available to the authenticated user, including custom templates.
+      responses:
+        '200':
+          description: List of templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        name:
+                          type: string
+                          example: SOAP Note
+                        sections:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                example: Subjective
+                              index:
+                                type: integer
+                                example: 1
+
+  /api/dictate:
+    post:
+      operationId: generateNote
+      summary: Generate a structured medical note from dictation
+      description: |
+        Submit a clinical dictation (anonymized - no patient names, DOB, or MRN) and receive a 
+        structured medical note using the specified template. 
+        
+        The response includes each section of the note formatted according to the template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - dictation
+              properties:
+                dictation:
+                  type: string
+                  description: |
+                    Anonymized clinical dictation. Describe the visit without patient-identifying information.
+                    Include: chief complaint, history of present illness, review of systems, physical exam findings,
+                    assessment, and plan.
+                  example: |
+                    55 year old male with history of type 2 diabetes, hypertension, and hyperlipidemia presents 
+                    for routine follow-up. Patient reports blood sugars have been running high, fasting glucose 
+                    around 180. Currently on metformin 1000mg BID. No chest pain, shortness of breath, or 
+                    palpitations. Physical exam remarkable for BMI 32, BP 148/92. Assessment: uncontrolled 
+                    T2DM and HTN. Plan: increase metformin to 1000mg TID, add lisinopril 10mg daily, 
+                    recheck labs in 4 weeks.
+                templateId:
+                  type: integer
+                  description: Template ID to use (defaults to user's default template)
+                  example: 1
+                visitType:
+                  type: string
+                  enum: [office_visit, telehealth, follow_up, annual_physical, procedure]
+                  description: Type of visit
+                  example: office_visit
+                language:
+                  type: string
+                  description: Output language (defaults to English)
+                  example: en
+      responses:
+        '200':
+          description: Structured medical note
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  noteId:
+                    type: string
+                    example: "chatgpt-abc123"
+                  template:
+                    type: string
+                    example: "SOAP Note"
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        title:
+                          type: string
+                          example: Subjective
+                        content:
+                          type: string
+                          example: "55-year-old male with history of T2DM, HTN, HLD presents for routine follow-up..."
+                        format:
+                          type: string
+                          enum: [text, json]
+                          example: text
+                  summary:
+                    type: string
+                    example: "Routine follow-up for T2DM and HTN. Medication adjustments made."
+                  icd10Codes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                          example: E11.65
+                        description:
+                          type: string
+                          example: "Type 2 diabetes mellitus with hyperglycemia"
+                  createdAt:
+                    type: string
+                    format: date-time
+
+        '400':
+          description: Invalid request or PHI detected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "PHI detected in dictation. Please remove patient-identifying information."
+
+  /api/note/{noteId}:
+    get:
+      operationId: getNote
+      summary: Retrieve a generated note
+      description: Get the content of a previously generated note by ID.
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Note content
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  noteId:
+                    type: string
+                  status:
+                    type: string
+                    enum: [completed, processing]
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                  summary:
+                    type: string
+                  icd10Codes:
+                    type: array
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      description: Skriber API key (get yours at app.skriber.com/settings/api-keys)
+
+security:
+  - ApiKeyAuth: []
